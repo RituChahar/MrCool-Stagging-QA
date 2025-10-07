@@ -1,50 +1,76 @@
-// ========== BaseTest.java ==========
 package base;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Properties;
 
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.support.ui.WebDriverWait;
-import org.openqa.selenium.interactions.Actions;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 
 import io.github.bonigarcia.wdm.WebDriverManager;
-
-import java.time.Duration;
 import pages.HomePage;
 
 public class BaseTest {
-    protected WebDriver driver;
-    protected WebDriverWait wait;
-    protected Actions actions;
-    protected HomePage homePage;
 
-    @BeforeClass
-    public void setUp() {
-        // ✅ Correct property key
-  //      System.setProperty("webdriver.chrome.driver", "C:/Eclipse/chrome driver/chromedriver-win64/chromedriver.exe");
-        // Automatically downloads correct ChromeDriver
-        WebDriverManager.chromedriver().setup();
+	protected WebDriver driver;
+	protected WebDriverWait wait;
+	protected HomePage homePage;
 
-        driver = new ChromeDriver();
-        driver.manage().window().maximize();
-        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
+	private static final String STAGING_URL = "https://mrcoolstaging.24livehost.com";
+	private static final String STAGING_URL_WITH_AUTH = "https://mrcool:$apr1$sqn16e54$q9GoBSfgoRSE3SpDBR0kJ1@mrcoolstaging.24livehost.com";
+	private static final String PROD_URL = "https://www.mrcool.us/";
 
-        wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        actions = new Actions(driver);
+	@BeforeClass
+	public void setUp() throws IOException {
+		// ✅ Correct property key
+//      System.setProperty("webdriver.chrome.driver", "C:/Eclipse/chrome driver/chromedriver-win64/chromedriver.exe");
+		// Automatically downloads correct ChromeDriver
+		WebDriverManager.chromedriver().setup();
+		driver = new ChromeDriver();
+		driver.manage().window().maximize();
+		driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
+		wait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
-        driver.get("https://mrcool:$apr1$sqn16e54$q9GoBSfgoRSE3SpDBR0kJ1@mrcoolstaging.24livehost.com");
+		// ✅ Get env value (Jenkins/system property > config.properties >
+		// default=staging)
+		String env = System.getProperty("env");
 
-        homePage = new HomePage(driver, wait);
-        homePage.acceptCookies();
-        homePage.handleCountryPopup("United States");
-    
-    }
+		if (env == null || env.isEmpty()) {
+			Properties props = new Properties();
+			FileInputStream fis = new FileInputStream("src/test/resources/config.properties");
+			props.load(fis);
+			env = props.getProperty("env", "staging");
+		}
 
-    @AfterClass
-    public void tearDown() {
-        if (driver != null) {
-            driver.quit();
-        }
-    }
+		if (env.equalsIgnoreCase("staging")) {
+			driver.get(STAGING_URL_WITH_AUTH);
+
+			homePage = new HomePage(driver, wait);
+			homePage.acceptCookies();
+			homePage.handleCountryPopup("United States");
+
+			driver.get(STAGING_URL);
+
+		} else if (env.equalsIgnoreCase("prod")) {
+			driver.get(PROD_URL);
+			homePage = new HomePage(driver, wait);
+			homePage.acceptCookies();
+			homePage.handleCountryPopup("United States");
+
+		} else {
+			throw new IllegalArgumentException("❌ Unknown env: " + env);
+		}
+	}
+
+	@AfterClass
+	public void tearDown() {
+		if (driver != null) {
+			driver.quit();
+		}
+	}
+
 }

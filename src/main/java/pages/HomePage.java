@@ -10,12 +10,13 @@ public class HomePage {
     private WebDriver driver;
     private WebDriverWait wait;
 
-    // ✅ Locators
-    private By cookiePopup = By.id("gdprCookieBar");
+    // ✅ Locators (All grouped together)
+    private By cookiePopup = By.xpath("//div[@class='mst-gdpr__cookie-bar']");
     private By agreeAllBtn = By.xpath("//button[text()='Agree All']");
     private By countryDropdown = By.id("countrySelect");
-    private By closePopupBtn = By.xpath("//a[@class='z-close']");
+    private By closePopupBtn = By.cssSelector("a.z-close");
     private By countryIcon = By.cssSelector("img[alt^='duty and tax information for']");
+    private By bannerDateText = By.xpath("//div[contains(@class,'mesg-top')]//p");
 
     // ✅ Constructor
     public HomePage(WebDriver driver, WebDriverWait wait) {
@@ -33,74 +34,58 @@ public class HomePage {
 
     // ✅ Handle country popup
     public void handleCountryPopup(String countryName) {
-    	try {
-	        // Locate the popup by its dropdown element (id = countrySelect)
-	        List<WebElement> popup = driver.findElements(By.id("countrySelect"));
+        try {
+            List<WebElement> popup = driver.findElements(countryDropdown);
 
-	        if (popup.size() > 0 && popup.get(0).isDisplayed()) {
-	            System.out.println("Country popup is open - selecting country...");
+            if (popup.size() > 0 && popup.get(0).isDisplayed()) {
+                System.out.println("Country popup is open - selecting country...");
 
-	            // ✅ Select the given country from the dropdown
-	            Select sel = new Select(driver.findElement(By.id("countrySelect")));
-	            sel.selectByVisibleText(countryName);
+                // Select country
+                Select sel = new Select(driver.findElement(countryDropdown));
+                sel.selectByVisibleText(countryName);
 
-	            // ✅ Wait for close button (cross icon) and click it
-	            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-	            WebElement closeBtn = wait.until(
-	                ExpectedConditions.elementToBeClickable(
-	                    By.cssSelector("a.z-close") // fixed: use CSS selector instead of SVG XPath
-	                )
-	            );
-	            closeBtn.click();
+                // Wait for close button and click it
+                WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+                WebElement closeBtn = wait.until(ExpectedConditions.elementToBeClickable(closePopupBtn));
+                closeBtn.click();
 
-	            // ✅ Ensure popup disappears after closing
-	            wait.until(ExpectedConditions.invisibilityOfElementLocated(By.id("countrySelect")));
-	            System.out.println("Country selected");
+                // Ensure popup disappears
+                wait.until(ExpectedConditions.invisibilityOfElementLocated(countryDropdown));
+                wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+                System.out.println("Country selected");
 
-	        } else {
-	            System.out.println("Country popup not open - trying to open it manually...");
+            } else {
+                System.out.println("Country popup not open - trying to open it manually...");
 
-	            try {
-	                // ✅ Click the country flag icon in footer (dynamic alt text handled)
-	                WebElement countryTrigger = driver.findElement(
-	                    By.cssSelector("img[alt^='duty and tax information for']")
-	                );
-	                countryTrigger.click();
+                try {
+                    WebElement countryTrigger = driver.findElement(countryIcon);
+                    countryTrigger.click();
 
-	                // ✅ Wait until popup appears
-	                WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
-	                wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("countrySelect")));
+                    WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+                    wait.until(ExpectedConditions.visibilityOfElementLocated(countryDropdown));
 
-	                // ✅ Call same function again to handle popup now that it’s open
-	                handleCountryPopup(countryName);
+                    handleCountryPopup(countryName);
 
-	            } catch (Exception ex) {
-	                System.out.println("Unable to manually trigger country popup: " + ex.getMessage());
-	            }
-	        }
+                } catch (Exception ex) {
+                    System.out.println("Unable to manually trigger country popup: " + ex.getMessage());
+                }
+            }
 
-	    } catch (Exception e) {
-	        System.out.println("No popup found or error occurred: " + e.getMessage());
-	    }
+        } catch (Exception e) {
+            System.out.println("No popup found or error occurred: " + e.getMessage());
+        }
     }
 
     // ✅ Verify currently selected country
-    /**
-     * Get the currently displayed country (based on the visible flag img).
-     * If popup is open, fallback to dropdown value.
-     */
     public String getDisplayedCountry() {
         try {
-            // First check if popup dropdown is visible
             List<WebElement> popup = driver.findElements(countryDropdown);
             if (popup.size() > 0 && popup.get(0).isDisplayed()) {
                 Select sel = new Select(driver.findElement(countryDropdown));
                 return sel.getFirstSelectedOption().getText().trim();
             } else {
-                // Fallback: read from flag img alt text
-                WebElement flag = driver.findElement(By.cssSelector("img[alt^='duty and tax information for']"));
-                String altText = flag.getAttribute("alt"); 
-                // alt looks like: "duty and tax information for India"
+                WebElement flag = driver.findElement(countryIcon);
+                String altText = flag.getAttribute("alt");
                 if (altText.toLowerCase().contains("for ")) {
                     return altText.substring(altText.lastIndexOf("for ") + 4).trim();
                 }
@@ -108,6 +93,17 @@ public class HomePage {
             }
         } catch (Exception e) {
             System.out.println("getDisplayedCountry error: " + e.getMessage());
+            return "";
+        }
+    }
+
+    // ✅ Get banner date text (dynamic date)
+    public String getBannerDateText() {
+        try {
+            WebElement banner = driver.findElement(bannerDateText);
+            return banner.getText().trim();
+        } catch (Exception e) {
+            System.out.println("Banner date not found: " + e.getMessage());
             return "";
         }
     }
